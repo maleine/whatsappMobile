@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Groupes - WhatsApp Mobile</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body {
+      background: #f0f2f5;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .navbar {
+      background: #128C7E;
+      color: white;
+      padding: 15px 0;
+    }
+    .group-card {
+      background: white;
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .group-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transform: translateY(-2px);
+    }
+    .group-avatar {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #25D366, #128C7E);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 24px;
+      margin-right: 15px;
+      flex-shrink: 0;
+    }
+    .group-info {
+      flex-grow: 1;
+    }
+    .group-name {
+      font-weight: 600;
+      font-size: 16px;
+      color: #111;
+      margin-bottom: 4px;
+    }
+    .group-members {
+      color: #667781;
+      font-size: 14px;
+    }
+    .sync-btn {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: #25D366;
+      color: white;
+      border: none;
+      box-shadow: 0 4px 12px rgba(37, 211, 102, 0.4);
+      font-size: 24px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .sync-btn:hover {
+      background: #128C7E;
+      transform: scale(1.1);
+    }
+    .sync-btn.syncing {
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .search-box {
+      background: white;
+      border-radius: 12px;
+      padding: 12px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .search-box input {
+      border: none;
+      outline: none;
+      flex-grow: 1;
+      margin-left: 10px;
+      font-size: 15px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #667781;
+    }
+    .empty-state i {
+      font-size: 80px;
+      margin-bottom: 20px;
+      opacity: 0.3;
+    }
+  </style>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center w-100">
+        <a href="/" class="text-white me-3">
+          <i class="fas fa-arrow-left"></i>
+        </a>
+        <h5 class="text-white mb-0 flex-grow-1">Groupes (<%= groups.length %>)</h5>
+        <span class="text-white me-3"><%= username %></span>
+        <a href="/logout" class="text-white">
+          <i class="fas fa-sign-out-alt"></i>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container py-4">
+    <!-- Barre de recherche -->
+    <div class="search-box">
+      <i class="fas fa-search text-muted"></i>
+      <input type="text" id="searchInput" placeholder="Rechercher un groupe...">
+    </div>
+
+    <!-- Liste des groupes -->
+    <div id="groupsList">
+      <% if (groups.length === 0) { %>
+        <div class="empty-state">
+          <i class="fas fa-users"></i>
+          <h4>Aucun groupe</h4>
+          <p>Synchronisez vos groupes WhatsApp pour commencer</p>
+          <button class="btn btn-success mt-3" onclick="syncGroups()">
+            <i class="fas fa-sync-alt me-2"></i>Synchroniser maintenant
+          </button>
+        </div>
+      <% } else { %>
+        <% groups.forEach(group => { %>
+          <div class="group-card" onclick="openGroup(<%= group.id %>)">
+            <div class="group-avatar">
+              <% if (group.profile_pic) { %>
+                <img src="<%= group.profile_pic %>" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">
+              <% } else { %>
+                <i class="fas fa-users"></i>
+              <% } %>
+            </div>
+            <div class="group-info">
+              <div class="group-name"><%= group.name || 'Sans nom' %></div>
+              <div class="group-members">
+                <i class="fas fa-user me-1"></i>
+                <%= group.member_count || 0 %> membre<%= group.member_count > 1 ? 's' : '' %>
+              </div>
+            </div>
+            <i class="fas fa-chevron-right text-muted"></i>
+          </div>
+        <% }); %>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Bouton de synchronisation flottant -->
+  <button class="sync-btn" id="syncBtn" onclick="syncGroups()" title="Synchroniser les groupes">
+    <i class="fas fa-sync-alt"></i>
+  </button>
+
+  <script>
+    // Recherche de groupes
+    document.getElementById('searchInput').addEventListener('input', function(e) {
+      const searchTerm = e.target.value.toLowerCase();
+      const cards = document.querySelectorAll('.group-card');
+      
+      cards.forEach(card => {
+        const name = card.querySelector('.group-name').textContent.toLowerCase();
+        
+        if (name.includes(searchTerm)) {
+          card.style.display = 'flex';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    });
+
+    // Ouvrir un groupe
+    function openGroup(groupId) {
+      window.location.href = '/group/' + groupId;
+    }
+
+    // Synchroniser les groupes
+    async function syncGroups() {
+      const btn = document.getElementById('syncBtn');
+      btn.classList.add('syncing');
+      btn.disabled = true;
+
+      try {
+        const response = await fetch('/api/sync/groups', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          alert(`✅ ${data.syncedCount} groupes synchronisés !`);
+          location.reload();
+        } else {
+          alert('❌ Erreur: ' + (data.error || 'Synchronisation échouée'));
+        }
+      } catch (error) {
+        alert('❌ Erreur de synchronisation: ' + error.message);
+      } finally {
+        btn.classList.remove('syncing');
+        btn.disabled = false;
+      }
+    }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

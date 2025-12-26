@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= group.name %> - WhatsApp Mobile</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body {
+      background: #e5ddd5;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .chat-header {
+      background: #128C7E;
+      color: white;
+      padding: 12px 15px;
+      display: flex;
+      align-items: center;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-avatar {
+      width: 45px;
+      height: 45px;
+      border-radius: 50%;
+      background: #25D366;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 12px;
+      font-size: 20px;
+    }
+    .header-info {
+      flex-grow: 1;
+    }
+    .header-name {
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .header-members {
+      font-size: 13px;
+      opacity: 0.9;
+    }
+    .messages-container {
+      flex-grow: 1;
+      overflow-y: auto;
+      padding: 20px;
+      background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" opacity="0.05"><text x="50" y="50" font-size="60" text-anchor="middle" fill="%23000">💬</text></svg>');
+    }
+    .message {
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .message.incoming {
+      align-items: flex-start;
+    }
+    .message.outgoing {
+      align-items: flex-end;
+    }
+    .message-bubble {
+      max-width: 70%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+      word-wrap: break-word;
+    }
+    .message.incoming .message-bubble {
+      background: white;
+    }
+    .message.outgoing .message-bubble {
+      background: #dcf8c6;
+    }
+    .sender-name {
+      font-weight: 600;
+      font-size: 13px;
+      color: #128C7E;
+      margin-bottom: 3px;
+    }
+    .message-content {
+      font-size: 14px;
+      color: #111;
+      margin-bottom: 4px;
+    }
+    .message-time {
+      font-size: 11px;
+      color: #667781;
+      text-align: right;
+    }
+    .input-container {
+      background: #f0f2f5;
+      padding: 10px 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 -2px 5px rgba(0,0,0,0.05);
+    }
+    .input-box {
+      flex-grow: 1;
+      background: white;
+      border: none;
+      border-radius: 20px;
+      padding: 10px 15px;
+      font-size: 15px;
+      outline: none;
+    }
+    .send-btn {
+      width: 45px;
+      height: 45px;
+      border-radius: 50%;
+      background: #25D366;
+      color: white;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      transition: all 0.3s;
+    }
+    .send-btn:hover {
+      background: #128C7E;
+      transform: scale(1.05);
+    }
+    .send-btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .participants-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .participants-modal.show {
+      display: flex;
+    }
+    .modal-content {
+      background: white;
+      border-radius: 16px;
+      padding: 25px;
+      max-width: 400px;
+      width: 90%;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .participant-item {
+      display: flex;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid #f0f2f5;
+    }
+    .participant-avatar {
+      width: 45px;
+      height: 45px;
+      border-radius: 50%;
+      background: #128C7E;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 12px;
+      font-weight: 600;
+    }
+    .admin-badge {
+      background: #25D366;
+      color: white;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-left: auto;
+    }
+  </style>
+</head>
+<body>
+  <!-- En-tête du chat -->
+  <div class="chat-header">
+    <a href="/groups" style="color: white; margin-right: 10px;">
+      <i class="fas fa-arrow-left"></i>
+    </a>
+    <div class="header-avatar">
+      <% if (group.profile_pic) { %>
+        <img src="<%= group.profile_pic %>" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">
+      <% } else { %>
+        <i class="fas fa-users"></i>
+      <% } %>
+    </div>
+    <div class="header-info" onclick="showParticipants()" style="cursor: pointer;">
+      <div class="header-name"><%= group.name %></div>
+      <div class="header-members">
+        <i class="fas fa-user me-1"></i>
+        <%= participants.length %> participant<%= participants.length > 1 ? 's' : '' %>
+      </div>
+    </div>
+    <button class="btn btn-sm text-white" onclick="showParticipants()">
+      <i class="fas fa-info-circle"></i>
+    </button>
+  </div>
+
+  <!-- Zone des messages -->
+  <div class="messages-container" id="messagesContainer">
+    <% if (messages.length === 0) { %>
+      <div class="text-center py-5">
+        <i class="fas fa-comments fa-3x text-muted mb-3" style="opacity: 0.3;"></i>
+        <p class="text-muted">Aucun message dans ce groupe</p>
+      </div>
+    <% } else { %>
+      <% messages.forEach(msg => { %>
+        <div class="message <%= msg.direction %>">
+          <div class="message-bubble">
+            <% if (msg.direction === 'incoming' && msg.sender_name) { %>
+              <div class="sender-name"><%= msg.sender_name %></div>
+            <% } %>
+            <div class="message-content"><%= msg.content || '(Média)' %></div>
+            <div class="message-time">
+              <%= new Date(msg.timestamp || msg.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) %>
+            </div>
+          </div>
+        </div>
+      <% }); %>
+    <% } %>
+  </div>
+
+  <!-- Zone de saisie -->
+  <div class="input-container">
+    <input 
+      type="text" 
+      id="messageInput" 
+      class="input-box" 
+      placeholder="Message..."
+      onkeypress="handleKeyPress(event)"
+    >
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+      <i class="fas fa-paper-plane"></i>
+    </button>
+  </div>
+
+  <!-- Modal des participants -->
+  <div class="participants-modal" id="participantsModal" onclick="hideParticipants()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <h5 class="mb-3">
+        <i class="fas fa-users me-2"></i>
+        Participants (<%= participants.length %>)
+      </h5>
+      <% participants.forEach(p => { %>
+        <div class="participant-item">
+          <div class="participant-avatar">
+            <% if (p.profile_pic) { %>
+              <img src="<%= p.profile_pic %>" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">
+            <% } else { %>
+              <%= p.name ? p.name.charAt(0).toUpperCase() : '?' %>
+            <% } %>
+          </div>
+          <div>
+            <div style="font-weight: 600;"><%= p.name || 'Sans nom' %></div>
+            <div style="font-size: 13px; color: #667781;"><%= p.phone || '' %></div>
+          </div>
+          <% if (p.is_admin) { %>
+            <span class="admin-badge">Admin</span>
+          <% } %>
+        </div>
+      <% }); %>
+      <button class="btn btn-secondary w-100 mt-3" onclick="hideParticipants()">
+        Fermer
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Scroll automatique vers le bas
+    const container = document.getElementById('messagesContainer');
+    container.scrollTop = container.scrollHeight;
+
+    // Gérer l'appui sur Entrée
+    function handleKeyPress(event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    }
+
+    // Envoyer un message
+    async function sendMessage() {
+      const input = document.getElementById('messageInput');
+      const message = input.value.trim();
+      
+      if (!message) return;
+
+      const btn = document.getElementById('sendBtn');
+      btn.disabled = true;
+      input.disabled = true;
+
+      try {
+        const response = await fetch('/api/messages/send', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            groupId: <%= group.id %>,
+            message: message
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          input.value = '';
+          location.reload(); // Recharger pour afficher le nouveau message
+        } else {
+          alert('❌ Erreur: ' + (data.error || 'Envoi échoué'));
+        }
+      } catch (error) {
+        alert('❌ Erreur d\'envoi: ' + error.message);
+      } finally {
+        btn.disabled = false;
+        input.disabled = false;
+        input.focus();
+      }
+    }
+
+    // Afficher les participants
+    function showParticipants() {
+      document.getElementById('participantsModal').classList.add('show');
+    }
+
+    // Masquer les participants
+    function hideParticipants() {
+      document.getElementById('participantsModal').classList.remove('show');
+    }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

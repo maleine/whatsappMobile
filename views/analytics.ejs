@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Statistiques - WhatsApp Mobile</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --wa-green: #25D366;
+      --wa-teal: #128C7E;
+    }
+    body {
+      background: #f8f9fa;
+      padding-top: 56px;
+      padding-bottom: 70px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .stats-header {
+      background: linear-gradient(135deg, var(--wa-teal) 0%, var(--wa-green) 100%);
+      color: white;
+      padding: 30px 20px;
+      margin: -20px -20px 30px;
+      border-radius: 0 0 20px 20px;
+    }
+    .stat-card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .stat-number {
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--wa-green);
+    }
+    .stat-label {
+      color: #666;
+      font-size: 14px;
+    }
+    .chart-container {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .contact-card {
+      display: flex;
+      align-items: center;
+      padding: 12px;
+      background: white;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    .contact-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--wa-green);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      margin-right: 12px;
+    }
+    .progress { height: 8px; border-radius: 4px; }
+    .period-selector {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+    .period-btn {
+      padding: 8px 16px;
+      border: 2px solid #e0e0e0;
+      background: white;
+      border-radius: 20px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .period-btn.active {
+      background: var(--wa-green);
+      color: white;
+      border-color: var(--wa-green);
+    }
+    .loading-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+    .loading-overlay.show { display: flex; }
+    .spinner-border { width: 3rem; height: 3rem; }
+  </style>
+</head>
+<body>
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner-border text-light"></div>
+  </div>
+
+  <div class="container" style="max-width: 600px; margin-top: 20px;">
+    
+    <div class="stats-header">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <h2 class="mb-1">Statistiques</h2>
+          <small>Vue d'ensemble de votre activité</small>
+        </div>
+        <i class="fas fa-chart-line fa-3x" style="opacity: 0.3;"></i>
+      </div>
+    </div>
+
+    <!-- Période -->
+    <div class="period-selector">
+      <button class="period-btn active" data-period="7">7 jours</button>
+      <button class="period-btn" data-period="30">30 jours</button>
+      <button class="period-btn" data-period="90">3 mois</button>
+      <button class="period-btn" data-period="365">1 an</button>
+    </div>
+
+    <!-- Statistiques principales -->
+    <div class="row">
+      <div class="col-6">
+        <div class="stat-card text-center">
+          <div class="stat-number" id="totalMessages">-</div>
+          <div class="stat-label">Messages</div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="stat-card text-center">
+          <div class="stat-number" id="totalContacts">-</div>
+          <div class="stat-label">Contacts</div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="stat-card text-center">
+          <div class="stat-number" id="sentMessages">-</div>
+          <div class="stat-label">Envoyés</div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="stat-card text-center">
+          <div class="stat-number" id="receivedMessages">-</div>
+          <div class="stat-label">Reçus</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Graphique d'activité -->
+    <div class="chart-container">
+      <h6 class="mb-3"><i class="fas fa-chart-area me-2"></i>Activité quotidienne</h6>
+      <canvas id="activityChart" height="200"></canvas>
+    </div>
+
+    <!-- Top contacts -->
+    <div class="chart-container">
+      <h6 class="mb-3"><i class="fas fa-users me-2"></i>Contacts les plus actifs</h6>
+      <div id="topContactsList">
+        <p class="text-muted text-center">Chargement...</p>
+      </div>
+    </div>
+
+    <!-- Heures d'activité -->
+    <div class="chart-container">
+      <h6 class="mb-3"><i class="fas fa-clock me-2"></i>Heures d'activité</h6>
+      <canvas id="hourlyChart" height="150"></canvas>
+    </div>
+
+    <!-- Taux de lecture -->
+    <div class="chart-container">
+      <h6 class="mb-3"><i class="fas fa-eye me-2"></i>Taux de lecture</h6>
+      <div class="progress mb-2">
+        <div class="progress-bar bg-success" id="readRateBar" style="width: 0%"></div>
+      </div>
+      <div class="d-flex justify-content-between">
+        <small class="text-muted">Messages lus</small>
+        <small><strong id="readRateText">0%</strong></small>
+      </div>
+    </div>
+
+    <!-- Temps de réponse -->
+    <div class="stat-card">
+      <div class="d="flex justify-content-between align-items-center">
+        <div>
+          <h6 class="mb-1"><i class="fas fa-hourglass-half me-2"></i>Temps de réponse moyen</h6>
+          <small class="text-muted">Délai avant de répondre</small>
+        </div>
+        <div class="text-end">
+          <div class="stat-number" style="font-size: 24px;" id="responseTime">-</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions Export -->
+    <div class="stat-card">
+      <h6 class="mb-3"><i class="fas fa-download me-2"></i>Exporter les données</h6>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-success flex-fill" onclick="exportData('json')">
+          <i class="fas fa-file-code"></i> JSON
+        </button>
+        <button class="btn btn-outline-success flex-fill" onclick="exportData('csv')">
+          <i class="fas fa-file-csv"></i> CSV
+        </button>
+        <button class="btn btn-outline-success flex-fill" onclick="exportData('txt')">
+          <i class="fas fa-file-alt"></i> TXT
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Nav -->
+  <div style="position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #e0e0e0; display: flex; justify-content: space-around; padding: 8px 0;">
+    <a href="/" style="display: flex; flex-direction: column; align-items: center; color: #999; text-decoration: none; font-size: 11px;">
+      <i class="fas fa-comment-dots" style="font-size: 24px; margin-bottom: 4px;"></i>
+      <span>Discussions</span>
+    </a>
+    <a href="/contacts" style="display: flex; flex-direction: column; align-items: center; color: #999; text-decoration: none; font-size: 11px;">
+      <i class="fas fa-users" style="font-size: 24px; margin-bottom: 4px;"></i>
+      <span>Contacts</span>
+    </a>
+    <a href="/analytics" style="display: flex; flex-direction: column; align-items: center; color: var(--wa-teal); text-decoration: none; font-size: 11px;">
+      <i class="fas fa-chart-bar" style="font-size: 24px; margin-bottom: 4px;"></i>
+      <span>Stats</span>
+    </a>
+    <a href="/logout" style="display: flex; flex-direction: column; align-items: center; color: #999; text-decoration: none; font-size: 11px;">
+      <i class="fas fa-sign-out-alt" style="font-size: 24px; margin-bottom: 4px;"></i>
+      <span>Sortir</span>
+    </a>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script>
+    let activityChartInstance, hourlyChartInstance;
+
+    // Charger les statistiques avec l'API Node.js
+    async function loadStats(period = 7) {
+      const overlay = document.getElementById('loadingOverlay');
+      overlay.classList.add('show');
+
+      try {
+        const response = await fetch(`/api/analytics/stats?period=${period}`);
+        
+        if (!response.ok) {
+          throw new Error('Erreur de chargement');
+        }
+
+        const data = await response.json();
+
+        // Mettre à jour les chiffres
+        document.getElementById('totalMessages').textContent = data.overall.total_messages || 0;
+        document.getElementById('totalContacts').textContent = data.overall.total_contacts || 0;
+        document.getElementById('sentMessages').textContent = data.overall.sent_messages || 0;
+        document.getElementById('receivedMessages').textContent = data.overall.received_messages || 0;
+
+        // Taux de lecture
+        const readRate = data.readRate?.read_rate || 0;
+        document.getElementById('readRateBar').style.width = readRate + '%';
+        document.getElementById('readRateText').textContent = readRate.toFixed(1) + '%';
+
+        // Temps de réponse
+        const responseTime = Math.round((data.responseTime || 0) / 60000);
+        document.getElementById('responseTime').textContent = responseTime + 'm';
+
+        // Graphiques
+        renderActivityChart(data.byPeriod || []);
+        renderHourlyChart(data.activityByHour || []);
+        renderTopContacts(data.topContacts || []);
+
+      } catch (error) {
+        console.error('Erreur chargement stats:', error);
+        alert('Erreur de chargement des statistiques');
+      } finally {
+        overlay.classList.remove('show');
+      }
+    }
+
+    // Graphique d'activité
+    function renderActivityChart(data) {
+      const ctx = document.getElementById('activityChart');
+      
+      if (activityChartInstance) {
+        activityChartInstance.destroy();
+      }
+
+      activityChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.map(d => new Date(d.date).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'})),
+          datasets: [{
+            label: 'Envoyés',
+            data: data.map(d => d.sent),
+            borderColor: '#25D366',
+            backgroundColor: 'rgba(37, 211, 102, 0.1)',
+            tension: 0.4
+          }, {
+            label: 'Reçus',
+            data: data.map(d => d.received),
+            borderColor: '#128C7E',
+            backgroundColor: 'rgba(18, 140, 126, 0.1)',
+            tension: 0.4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: true } }
+        }
+      });
+    }
+
+    // Graphique horaire
+    function renderHourlyChart(data) {
+      const ctx = document.getElementById('hourlyChart');
+      
+      if (hourlyChartInstance) {
+        hourlyChartInstance.destroy();
+      }
+
+      hourlyChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.map(d => d.hour + 'h'),
+          datasets: [{
+            label: 'Messages',
+            data: data.map(d => d.message_count),
+            backgroundColor: '#25D366'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    // Top contacts
+    function renderTopContacts(contacts) {
+      const container = document.getElementById('topContactsList');
+      
+      if (contacts.length === 0) {
+        container.innerHTML = '<p class="text-muted text-center">Aucune donnée</p>';
+        return;
+      }
+
+      container.innerHTML = contacts.map((c, i) => `
+        <div class="contact-card">
+          <div class="contact-avatar">${c.name.charAt(0).toUpperCase()}</div>
+          <div style="flex: 1;">
+            <div class="fw-bold">${c.name}</div>
+            <small class="text-muted">${c.message_count} messages</small>
+          </div>
+          <div class="badge bg-success">#${i + 1}</div>
+        </div>
+      `).join('');
+    }
+
+    // Export avec l'API Node.js
+    async function exportData(format) {
+      try {
+        window.location.href = `/api/export?format=${format}`;
+      } catch (error) {
+        console.error('Erreur export:', error);
+        alert('Erreur lors de l\'export');
+      }
+    }
+
+    // Sélecteur de période
+    document.querySelectorAll('.period-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadStats(parseInt(btn.dataset.period));
+      });
+    });
+
+    // Charger au démarrage
+    loadStats();
+  </script>
+</body>
+</html>
+
+
